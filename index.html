@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>StadiumFlow</title>
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --text-color: #ffffff;
+            --accent-color: #00D4AA;
+            --green: #2ecc71;
+            --yellow: #f1c40f;
+            --red: #e74c3c;
+            --card-bg: #1a1a1a;
+            --nav-bg: #111111;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 430px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bg-color);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+
+        /* IMPROVEMENT 1: Live Match Header */
+        #live-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #111;
+            padding: 12px;
+            font-size: 13px;
+            border-bottom: 1px solid #222;
+        }
+
+        #live-header span {
+            white-space: nowrap;
+        }
+
+        /* Top Banner */
+        #top-banner {
+            padding: 16px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+            transition: background 0.3s ease;
+            background: linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(0, 0, 0, 0) 100%);
+        }
+
+        #top-banner.status-green {
+            background: linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(0, 0, 0, 0) 100%);
+        }
+
+        #top-banner.status-yellow {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(0, 0, 0, 0) 100%);
+        }
+
+        #top-banner.status-red {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(0, 0, 0, 0) 100%);
+        }
+
+        #top-banner h2 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--accent-color);
+            transition: color 0.3s ease;
+        }
+
+        #top-banner.status-green h2 {
+            color: var(--accent-color);
+        }
+
+        #top-banner.status-yellow h2 {
+            color: #f59e0b;
+        }
+
+        #top-banner.status-red h2 {
+            color: #ef4444;
+        }
+
+        .last-updated {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 4px;
+            display: block;
+        }
+
+        /* Main Content Area */
+        main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            padding-bottom: 120px;
+            /* Space for nav & FAB */
+        }
+
+        .section {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* IMPROVEMENT 2: Visual Stadium Map */
+        .stadium-map {
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            border: 3px solid var(--accent-color);
+            border-radius: 140px;
+            background: rgba(255, 255, 255, 0.03);
+            position: relative;
+            margin: 40px auto 20px;
+            max-width: 260px;
+            box-shadow: inset 0 0 40px rgba(0, 212, 170, 0.1);
+        }
+
+        .map-node {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transform: translate(-50%, -50%);
+            font-size: 16px;
+            color: #fff;
+            transition: all 0.3s ease;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+            font-weight: 700;
+        }
+
+        .map-node span {
+            font-size: 14px;
+        }
+
+        .node-top {
+            top: 0;
+            left: 50%;
+        }
+
+        .node-bottom {
+            top: 100%;
+            left: 50%;
+        }
+
+        .node-left {
+            top: 50%;
+            left: 0;
+        }
+
+        .node-right {
+            top: 50%;
+            left: 100%;
+        }
+
+        .node-center {
+            top: 50%;
+            left: 50%;
+            width: 70px;
+            height: 70px;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            text-align: center;
+            justify-content: center;
+            align-items: center;
+            color: black;
+            text-shadow: none;
+            font-weight: 800;
+            font-size: 12px;
+            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
+        }
+
+        .pulse-low {
+            background: var(--green);
+            animation: pulseGreen 2s infinite;
+        }
+
+        .pulse-medium {
+            background: var(--yellow);
+            animation: pulseYellow 2s infinite;
+        }
+
+        .pulse-high {
+            background: var(--red);
+            animation: pulseRed 2s infinite;
+        }
+
+        @keyframes pulseGreen {
+            0% {
+                box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 12px rgba(46, 204, 113, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(46, 204, 113, 0);
+            }
+        }
+
+        @keyframes pulseYellow {
+            0% {
+                box-shadow: 0 0 0 0 rgba(241, 196, 15, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 12px rgba(241, 196, 15, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(241, 196, 15, 0);
+            }
+        }
+
+        @keyframes pulseRed {
+            0% {
+                box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 12px rgba(231, 76, 60, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(231, 76, 60, 0);
+            }
+        }
+
+        .blink-white {
+            animation: blinkWhite 2s infinite;
+        }
+
+        @keyframes blinkWhite {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        /* Seat Finder */
+        .input-group {
+            margin-bottom: 24px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        input[type="text"] {
+            width: 100%;
+            height: 48px;
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 0 16px;
+            color: white;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent-color);
+        }
+
+        button.btn-primary {
+            width: 100%;
+            min-height: 48px;
+            background: var(--accent-color);
+            color: #000;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s ease, background 0.3s ease;
+        }
+
+        button.btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        #route-result {
+            margin-top: 24px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 20px;
+            display: none;
+            border-left: 4px solid var(--accent-color);
+        }
+
+        #route-result h4 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        #route-result p {
+            margin-bottom: 8px;
+            color: rgba(255, 255, 255, 0.8);
+            line-height: 1.5;
+        }
+
+        #route-result .route-text {
+            font-size: 14px;
+            opacity: 0.8;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Facilities */
+        .facility-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .facility-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 16px 20px;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+            text-decoration: none;
+        }
+
+        .facility-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .facility-item.highlighted {
+            border-color: var(--accent-color);
+            background: rgba(0, 212, 170, 0.05);
+        }
+
+        .facility-name {
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .facility-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            transition: background-color 0.3s ease;
+        }
+
+        .dot.low {
+            background-color: var(--green);
+        }
+
+        .dot.medium {
+            background-color: var(--yellow);
+        }
+
+        .dot.high {
+            background-color: var(--red);
+        }
+
+        .btn-sm {
+            background: var(--accent-color);
+            color: #000;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 12px;
+            margin-right: 8px;
+        }
+
+        /* Floating Button */
+        .fab {
+            position: absolute;
+            bottom: 85px;
+            right: 20px;
+            min-height: 48px;
+            padding: 0 20px;
+            background: var(--accent-color);
+            color: #000;
+            border: none;
+            border-radius: 24px;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 212, 170, 0.4);
+            cursor: pointer;
+            z-index: 50;
+            /* Z-INDEX BUG FIX */
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: transform 0.2s;
+        }
+
+        .fab:active {
+            transform: scale(0.95);
+        }
+
+        /* Toast */
+        .toast-msg {
+            position: absolute;
+            bottom: 145px;
+            left: 20px;
+            right: 20px;
+            background: #222;
+            color: white;
+            padding: 16px;
+            border-radius: 12px;
+            border-left: 4px solid var(--accent-color);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+            transform: translateY(20px);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+
+        .toast-msg.show {
+            transform: translateY(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Setup Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 200;
+            backdrop-filter: blur(5px);
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-body {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 350px;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+        }
+
+        .modal-input {
+            width: 100%;
+            height: 48px;
+            background: #111;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 0 16px;
+            margin-bottom: 16px;
+            outline: none;
+            font-size: 16px;
+        }
+
+        /* Bottom Navigation */
+        nav {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: var(--nav-bg);
+            display: flex;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: env(safe-area-inset-bottom, 0);
+            z-index: 30;
+        }
+
+        .nav-btn {
+            flex: 1;
+            min-height: 64px;
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 11px;
+            font-weight: 500;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .nav-btn.active {
+            color: var(--accent-color);
+        }
+
+        .nav-icon {
+            font-size: 20px;
+            margin-bottom: 2px;
+            display: block;
+        }
+
+        /* Evacuation Route */
+        .evac-banner {
+            display: none;
+            background: rgba(231, 76, 60, 0.2);
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 4px solid var(--red);
+            margin-bottom: 24px;
+        }
+
+        .evac-pulse-text {
+            animation: blinkWhite 1s infinite alternate;
+            color: white;
+            margin-top: 8px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- Live Match Header -->
+        <div id="live-header">
+            <span>🏟️ Match Day • Live</span>
+            <span>☀️ 34°C • Feels 38°</span>
+            <span>👥 42K / 50K fans</span>
+        </div>
+
+        <div id="top-banner">
+            <h2 id="banner-text">Recommended: Gate A — 2 min wait</h2>
+            <span class="last-updated" id="last-updated-text"></span>
+        </div>
+
+        <main>
+            <!-- SECTION 1: Gate Map (UPDATED) -->
+            <div id="sec-gates" class="section active">
+                <h3 style="margin-bottom: 8px; font-weight: 500; text-align: center;">Stadium Map</h3>
+                <p style="text-align: center; font-size: 13px; color: rgba(255,255,255,0.6);">Real-time crowd levels</p>
+
+                <div class="stadium-map">
+                    <div class="map-node node-top pulse-low" id="node-gateA">
+                        Gate A<br><span id="time-gateA">2m</span>
+                    </div>
+                    <div class="map-node node-left pulse-medium" id="node-gateB">
+                        Gate B<br><span id="time-gateB">8m</span>
+                    </div>
+                    <div class="map-node node-bottom pulse-high" id="node-gateC">
+                        Gate C<br><span id="time-gateC">15m</span>
+                    </div>
+                    <div class="map-node node-right pulse-low" id="node-gateD">
+                        Gate D<br><span id="time-gateD">4m</span>
+                    </div>
+                    <div class="map-node node-center blink-white">
+                        You<br>are here
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 2: Seat Finder (UPDATED BUGFIX) -->
+            <div id="sec-seats" class="section">
+                <h3 style="margin-bottom: 16px; font-weight: 500;">Find Your Route</h3>
+                <div class="input-group">
+                    <label for="seat-input">Enter seat section (A1-F20)</label>
+                    <!-- Added oninput listener for auto-hiding -->
+                    <input type="text" id="seat-input" placeholder="e.g. A4" oninput="handleSeatInput(this)">
+                </div>
+                <button class="btn-primary" onclick="findSeat()">Get Directions</button>
+
+                <div id="route-result">
+                    <h4 id="route-gate">Enter via Gate A</h4>
+                    <p id="route-time">Walk time: 4 mins</p>
+                    <div class="route-text" id="route-desc">Proceed through Gate A, take the escalator to level 2, and
+                        turn left.</div>
+                </div>
+            </div>
+
+            <!-- SECTION 3: Facilities (UPDATED PRE-ORDER) -->
+            <div id="sec-facilities" class="section">
+                <h3 style="margin-bottom: 16px; font-weight: 500;">Facilities & Amenities</h3>
+                <div class="facility-list" id="facilities-container">
+                    <!-- Food Court with Pre-order -->
+                    <div class="facility-item" onclick="highlightNearestGate('Gate A')">
+                        <span class="facility-name">Food Court</span>
+                        <div class="facility-status">
+                            <button class="btn-sm" onclick="event.stopPropagation(); openPreorder();">Pre-order</button>
+                            <span class="wait-time" id="fac-time-food">15 min</span>
+                            <span class="dot high" id="fac-dot-food"></span>
+                        </div>
+                    </div>
+                    <div class="facility-item" onclick="highlightNearestGate('Gate B')">
+                        <span class="facility-name">Restrooms</span>
+                        <div class="facility-status">
+                            <span class="wait-time" id="fac-time-rest">2 min</span>
+                            <span class="dot low" id="fac-dot-rest"></span>
+                        </div>
+                    </div>
+                    <div class="facility-item" onclick="highlightNearestGate('Gate C')">
+                        <span class="facility-name">Merchandise</span>
+                        <div class="facility-status">
+                            <span class="wait-time" id="fac-time-merch">8 min</span>
+                            <span class="dot medium" id="fac-dot-merch"></span>
+                        </div>
+                    </div>
+                    <div class="facility-item" onclick="highlightNearestGate('Gate D')">
+                        <span class="facility-name">First Aid</span>
+                        <div class="facility-status">
+                            <span class="wait-time" id="fac-time-aid">2 min</span>
+                            <span class="dot low" id="fac-dot-aid"></span>
+                        </div>
+                    </div>
+                </div>
+                <p style="margin-top: 16px; font-size: 14px; opacity: 0.6; text-align: center;">Click an item to see its
+                    nearest gate</p>
+            </div>
+
+            <!-- SECTION 4: Emergency Mode -->
+            <div id="sec-emergency" class="section">
+                <h3 style="color: var(--red); margin-bottom: 16px;">Emergency Procedures</h3>
+
+                <button class="btn-primary"
+                    style="background: var(--red); color: white; height: 80px; font-size: 24px; font-weight: bold; margin-bottom: 24px; animation: pulseRed 2s infinite;"
+                    onclick="triggerEvacuation()">EVACUATE NOW</button>
+
+                <div id="evac-route" class="evac-banner">
+                    <h4 style="color: var(--red); margin-bottom: 4px; font-size: 20px;">Exit via <span
+                            id="evac-gate">Gate A</span></h4>
+                    <p class="evac-pulse-text">Proceed calmly to the nearest open gate shown on the banner.</p>
+                </div>
+
+                <h4 style="margin-bottom: 12px; font-size: 16px;">Emergency Contacts</h4>
+                <div class="facility-list">
+                    <a href="tel:911" class="facility-item">
+                        <span style="color:white;">Stadium Control</span><span>📞</span>
+                    </a>
+                    <a href="tel:911" class="facility-item">
+                        <span style="color:white;">Medical Team</span><span>📞</span>
+                    </a>
+                    <a href="tel:911" class="facility-item">
+                        <span style="color:white;">Security Staff</span><span>📞</span>
+                    </a>
+                </div>
+
+                <button class="btn-primary" style="background: var(--green); color: white; margin-top: 32px;"
+                    onclick="cancelEvacuation()">I'm Safe</button>
+            </div>
+        </main>
+
+        <div id="global-toast" class="toast-msg">Default Toast</div>
+
+        <button class="fab" onclick="showSmartTip()">
+            <span>✨</span> AI Tip
+        </button>
+
+        <nav>
+            <button class="nav-btn active" onclick="switchTab('sec-gates', this)">
+                <span class="nav-icon">🏟️</span>
+                Gates
+            </button>
+            <button class="nav-btn" onclick="switchTab('sec-seats', this)">
+                <span class="nav-icon">🎟️</span>
+                Seats
+            </button>
+            <button class="nav-btn" onclick="switchTab('sec-facilities', this)">
+                <span class="nav-icon">🍔</span>
+                Facilities
+            </button>
+            <button class="nav-btn" onclick="switchTab('sec-emergency', this)">
+                <span class="nav-icon">🚨</span>
+                Emergency
+            </button>
+        </nav>
+
+        <!-- Food Pre-order Modal -->
+        <div id="food-modal" class="modal-overlay">
+            <div class="modal-body">
+                <h3 style="margin-bottom: 16px;">Pre-order Food</h3>
+
+                <label style="display:block; margin-bottom: 8px; font-size: 14px;">Select Item</label>
+                <select id="food-item" class="modal-input">
+                    <option value="Burger">Burger Combo</option>
+                    <option value="Pizza">Pizza Slice</option>
+                    <option value="Cold Drink">Cold Drink</option>
+                </select>
+
+                <label style="display:block; margin-bottom: 8px; font-size: 14px;">Quantity</label>
+                <input type="number" id="food-qty" value="1" min="1" class="modal-input">
+
+                <label style="display:block; margin-bottom: 8px; font-size: 14px;">Pickup Time</label>
+                <select id="food-time" class="modal-input" style="margin-bottom: 24px;">
+                    <option value="15 min">In 15 min</option>
+                    <option value="30 min">In 30 min</option>
+                    <option value="45 min">In 45 min</option>
+                </select>
+
+                <div style="display: flex; gap: 12px;">
+                    <button class="btn-primary" style="flex: 1; background: #333; color: white;"
+                        onclick="closePreorder()">Cancel</button>
+                    <button class="btn-primary" style="flex: 1;" onclick="placeOrder()">Place Order</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Initial State
+        const gates = [
+            { id: 'gateA', name: 'Gate A', wait: 5 },
+            { id: 'gateB', name: 'Gate B', wait: 18 },
+            { id: 'gateC', name: 'Gate C', wait: 12 },
+            { id: 'gateD', name: 'Gate D', wait: 20 }
+        ];
+
+        const facilities = [
+            { id: 'food', name: 'Food Court', wait: 5, nearest: 'Gate A' },
+            { id: 'rest', name: 'Restrooms', wait: 18, nearest: 'Gate B' },
+            { id: 'merch', name: 'Merchandise', wait: 12, nearest: 'Gate C' },
+            { id: 'aid', name: 'First Aid', wait: 20, nearest: 'Gate D' }
+        ];
+
+        function getPulseClass(waitTime) {
+            if (waitTime <= 6) return 'pulse-low';
+            if (waitTime <= 12) return 'pulse-medium';
+            return 'pulse-high';
+        }
+
+        function getDotClass(waitTime) {
+            if (waitTime <= 6) return 'low';
+            if (waitTime <= 12) return 'medium';
+            return 'high';
+        }
+
+        let isInitialized = false;
+
+        function animateValue(el, start, end, duration) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                const current = Math.round(progress * (end - start) + start);
+
+                if (el.id.startsWith('time-')) el.textContent = `${current}m`;
+                else el.textContent = `${current} min`;
+
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        function updateUI() {
+            let bestGate = gates[0];
+            let worstGate = gates[0];
+            gates.forEach(g => {
+                if (g.wait < bestGate.wait) bestGate = g;
+                if (g.wait > worstGate.wait) worstGate = g;
+            });
+
+            const banner = document.getElementById('top-banner');
+            const bannerText = document.getElementById('banner-text');
+
+            banner.classList.remove('status-green', 'status-yellow', 'status-red');
+            if (bestGate.wait <= 6) {
+                banner.classList.add('status-green');
+                bannerText.textContent = `✅ Recommended: ${bestGate.name} — ${bestGate.wait} min wait`;
+            } else if (bestGate.wait <= 12) {
+                banner.classList.add('status-yellow');
+                bannerText.textContent = `⚠️ ${bestGate.name} is best option — ${bestGate.wait} min wait (moderate crowd)`;
+            } else {
+                banner.classList.add('status-red');
+                bannerText.textContent = `🚨 All gates busy — ${bestGate.name} is least crowded (${bestGate.wait}m). Arrive 30 mins early.`;
+            }
+
+            const now = new Date();
+            const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('last-updated-text').textContent = `Last updated: ${timeString} • Auto-refreshing`;
+
+            gates.forEach(g => {
+                const node = document.getElementById(`node-${g.id}`);
+                const timeLabel = document.getElementById(`time-${g.id}`);
+
+                if (isInitialized) {
+                    const currentVal = parseInt(timeLabel.textContent);
+                    if (currentVal !== g.wait && !isNaN(currentVal)) {
+                        animateValue(timeLabel, currentVal, g.wait, 500);
+                    }
+                } else {
+                    timeLabel.textContent = `${g.wait}m`;
+                }
+
+                node.className = `map-node node-${getGatePos(g.id)} ${getPulseClass(g.wait)}`;
+            });
+
+            facilities.forEach(f => {
+                const elTime = document.getElementById(`fac-time-${f.id}`);
+                const elDot = document.getElementById(`fac-dot-${f.id}`);
+
+                if (isInitialized) {
+                    const currentVal = parseInt(elTime.textContent);
+                    if (currentVal !== f.wait && !isNaN(currentVal)) {
+                        animateValue(elTime, currentVal, f.wait, 500);
+                    }
+                } else {
+                    elTime.textContent = `${f.wait} min`;
+                }
+
+                elDot.className = `dot ${getDotClass(f.wait)}`;
+            });
+
+            window.bestGateName = bestGate.name;
+            window.worstGateName = worstGate.name;
+            isInitialized = true;
+        }
+
+        function getGatePos(id) {
+            if (id === 'gateA') return 'top';
+            if (id === 'gateB') return 'left';
+            if (id === 'gateC') return 'bottom';
+            if (id === 'gateD') return 'right';
+        }
+
+        let cycleIndex = 0;
+        const gateCycles = {
+            'gateA': [5, 7, 10, 14, 18, 16, 12, 8, 5, 3],
+            'gateB': [18, 16, 12, 8, 5, 3, 6, 10, 15, 20],
+            'gateC': [12, 8, 5, 7, 14, 20, 18, 14, 9, 6],
+            'gateD': [20, 15, 10, 6, 3, 5, 9, 13, 17, 19]
+        };
+
+        function simulateDelays() {
+            cycleIndex = (cycleIndex + 1) % 10;
+
+            gates.forEach(g => {
+                g.wait = gateCycles[g.id][cycleIndex];
+            });
+
+            // Facility tracking rules
+            let gateAWait = gates.find(g => g.id === 'gateA').wait;
+            facilities.find(f => f.id === 'food').wait = Math.max(2, Math.min(20, gateAWait + Math.floor(Math.random() * 5) - 2));
+
+            let gateBWait = gates.find(g => g.id === 'gateB').wait;
+            facilities.find(f => f.id === 'rest').wait = Math.max(2, Math.min(20, gateBWait + Math.floor(Math.random() * 3) - 1));
+
+            let gateCWait = gates.find(g => g.id === 'gateC').wait;
+            facilities.find(f => f.id === 'merch').wait = Math.max(2, Math.min(20, gateCWait + Math.floor(Math.random() * 5) - 2));
+
+            let gateDWait = gates.find(g => g.id === 'gateD').wait;
+            facilities.find(f => f.id === 'aid').wait = Math.max(2, Math.min(20, gateDWait + Math.floor(Math.random() * 3) - 1));
+
+            updateUI();
+        }
+
+        setInterval(simulateDelays, 30000);
+        updateUI();
+
+        // System Tab Switcher
+        function switchTab(sectionId, btnElement) {
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            btnElement.classList.add('active');
+        }
+
+        // Logic for Seat Finder + Bug fix
+        function handleSeatInput(inputEl) {
+            if (inputEl.value.trim() === "") {
+                document.getElementById('route-result').style.display = 'none';
+            }
+        }
+
+        function findSeat() {
+            const input = document.getElementById('seat-input').value.trim().toUpperCase();
+            const resultBox = document.getElementById('route-result');
+
+            const match = input.match(/^([A-F]+)\d{1,3}$/);
+            if (!match) {
+                alert("Please enter a valid section starting with A-F (e.g., B4)");
+                return;
+            }
+
+            const sectionLetter = match[1];
+            let gateRec = "Gate A"; let walkTime = 4; let route = "";
+
+            if (sectionLetter === 'A') {
+                gateRec = "Gate A"; walkTime = 3; route = "Head straight from Gate A entrance, take the left ramp to Level 1.";
+            } else if (sectionLetter === 'B') {
+                gateRec = "Gate B"; walkTime = 5; route = "Enter Gate B, take the central escalators up to Level 2.";
+            } else if (sectionLetter === 'C') {
+                gateRec = "Gate C"; walkTime = 2; route = "Gate C is closest. Right after security, it's the first concourse.";
+            } else if (sectionLetter === 'D') {
+                gateRec = "Gate D"; walkTime = 6; route = "Enter Gate D, follow the blue signs down the long hallway.";
+            } else {
+                gateRec = window.bestGateName || "Gate A"; walkTime = 8; route = `Since your section is central, use the fastest gate: ${gateRec}. Follow the main concourse ring.`;
+            }
+
+            document.getElementById('route-gate').textContent = `Enter via ${gateRec}`;
+            document.getElementById('route-time').textContent = `Walk time: ${walkTime} mins`;
+            document.getElementById('route-desc').textContent = `Route: ${route}`;
+
+            resultBox.style.display = 'block';
+        }
+
+        function highlightNearestGate(gateName) {
+            const gateBtn = document.querySelector('.nav-btn:first-child');
+            switchTab('sec-gates', gateBtn);
+
+            showToast(`Nearest exit gate is ${gateName}. Looking at Stadium Map.`);
+            // No need to scale map nodes directly as it's harder, toast is sufficient
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('global-toast');
+            toast.style.borderLeftColor = 'var(--accent-color)';
+            toast.textContent = "💡 " + msg;
+            toast.classList.add('show');
+
+            setTimeout(() => { toast.classList.remove('show'); }, 4000);
+        }
+
+        // Floating AI tip
+        function showSmartTip() {
+            let bestFac = facilities[0];
+            facilities.forEach(f => { if (f.wait < bestFac.wait) bestFac = f; });
+
+            let bestGateName = window.bestGateName;
+            let worstGateName = window.worstGateName;
+
+            if (bestGateName === worstGateName) {
+                let other = gates.find(g => g.name !== bestGateName);
+                if (other) worstGateName = other.name;
+            }
+
+            const templates = [
+                `${bestGateName} is clearest right now. ${worstGateName} will clear in ~5 minutes — you can wait or move now.`,
+                `Head to ${bestGateName}. ${bestFac.name} wait is only ${bestFac.wait} mins. Avoid ${worstGateName} — high crowd expected soon.`,
+                `${bestFac.name} near ${bestFac.nearest} has low wait (${bestFac.wait}m). ${worstGateName} crowd is building — expect delays soon. You can wait or move now.`,
+                `Emergency mode available if needed. Tap the 🚨 tab for instant help.`
+            ];
+            const tipMsg = templates[Math.floor(Math.random() * templates.length)];
+
+            showToast(tipMsg);
+        }
+
+        // FOOD PRE ORDER MODAL LOGIC
+        function openPreorder() {
+            document.getElementById('food-modal').style.display = 'flex';
+        }
+        function closePreorder() {
+            document.getElementById('food-modal').style.display = 'none';
+        }
+        function placeOrder() {
+            const item = document.getElementById('food-item').value;
+            const qty = document.getElementById('food-qty').value;
+            const time = document.getElementById('food-time').value;
+            const orderNum = Math.floor(1000 + Math.random() * 9000);
+
+            closePreorder();
+            showToast(`Order #${orderNum} placed! Pickup ${qty}x ${item} ${time} at Food Court.`);
+        }
+
+        // EMERGENCY LOGIC
+        function triggerEvacuation() {
+            const bestGate = window.bestGateName; // Cheapest gate logic
+            document.getElementById('evac-gate').textContent = bestGate;
+            document.getElementById('evac-route').style.display = 'block';
+
+            // Make toast red for urgency
+            const toast = document.getElementById('global-toast');
+            toast.style.borderLeftColor = 'var(--red)';
+            toast.textContent = "🚨 EVACUATION TRIGGERED. Proceed to " + bestGate;
+            toast.classList.add('show');
+            setTimeout(() => { toast.classList.remove('show'); }, 6000);
+        }
+
+        function cancelEvacuation() {
+            document.getElementById('evac-route').style.display = 'none';
+            showToast("Emergency cancelled. Confirming safety status.");
+        }
+    </script>
+</body>
+
+</html>
